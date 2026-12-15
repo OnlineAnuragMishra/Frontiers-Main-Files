@@ -130,3 +130,34 @@ dialog button{margin-top:8px;width:100%}
   .instructionGrid article{padding:10px 12px}
   .regionEmblem{width:34px;height:34px}
 }
+
+/* Tactical controls and battle updates */
+.activityStats,.orderPreview{
+  padding:7px 9px;margin:6px 0;border:1px solid #3b4e4e;border-radius:7px;
+  background:#152326;color:#b9d3c8;font-size:11px;line-height:1.4
+}
+.orderPreview{color:#e4f4b6;border-color:#536747}
+#upgradeDetails summary{cursor:pointer;color:var(--muted);font-size:12px;padding:5px 0}
+.quickShare{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:6px 0 2px}
+.quickShare button{padding:5px 2px;font-size:11px}
+.quickShare button[aria-pressed=true]{color:#17221a;background:var(--lime);border-color:var(--lime);font-weight:750}
+#useSource{width:100%;margin:5px 0;font-size:12px}
+.command{max-height:calc(100% - 155px);overflow:auto;overscroll-behavior:contain}
+.battleNotice{
+  position:absolute;z-index:4;top:85px;left:50%;transform:translateX(-50%);
+  display:flex;align-items:stretch;max-width:min(420px,calc(100% - 28px));
+  border:1px solid #7e7354;border-radius:9px;background:#26312cf5;box-shadow:0 5px 20px #07101280
+}
+.battleNotice button{border:0;background:transparent;font-size:12px;padding:9px 11px}
+#noticeFocus{text-align:left;color:#e7f1c6}
+#noticeDismiss{color:var(--muted);padding:6px 10px}
+@media(max-width:700px){
+  .command{max-height:55%;width:min(255px,64vw)}
+  .quickShare{gap:3px}.quickShare button{font-size:10px;padding:5px 1px}
+  .activityStats,.orderPreview,#upgradeDetails summary{font-size:10px}
+  .battleNotice{top:108px;left:auto;right:7px;transform:none;max-width:72vw}
+  .battleNotice button{font-size:10px;padding:6px}
+}
+@media(max-height:510px) and (orientation:landscape){
+  .command{max-height:calc(100% - 70px)}
+}

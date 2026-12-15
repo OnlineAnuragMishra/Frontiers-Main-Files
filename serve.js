@@ -5,6 +5,7 @@ const path = require('node:path')
 const files = {
   'index.html': 'text/html; charset=utf-8',
   'world.js': 'text/javascript; charset=utf-8',
+  'tactics.js': 'text/javascript; charset=utf-8',
   'emblems.js': 'text/javascript; charset=utf-8',
   'frontier-ui.js': 'text/javascript; charset=utf-8',
   'frontier-ui.css': 'text/css; charset=utf-8',

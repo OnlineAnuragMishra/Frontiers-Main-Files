@@ -120,8 +120,8 @@
       for(const id of ids)this.states[id]={owner:-1,troops:22+Math.floor(this.random()*8),
         army:1,economy:1,ready:0,reserveUntil:this.time+delay}
     }
-    log(channel,text){
-      this.events.unshift({channel,text,time:this.time});this.events.length=Math.min(80,this.events.length)
+    log(channel,text,territory=null,notice=false){
+      this.events.unshift({channel,text,time:this.time,territory,notice});this.events.length=Math.min(80,this.events.length)
     }
     holdings(owner=this.player){return this.states.filter(s=>s.owner===owner).length}
     incoming(id){return this.battles.some(b=>b.to===id)}
@@ -148,6 +148,8 @@
       if(owner===this.player||this.states[to].owner===this.player){
         this.log('chief',(transfer?'Transfer ordered. ':owner===this.player?'Advance ordered. ':'Incoming advance. ')+this.world.lands[from].name+' → '+this.world.lands[to].name+' · '+n)
         this.log('captain','Falcon to Eagle One, '+n+' troops moving toward '+this.world.lands[to].name+'.')
+        if(owner!==this.player&&this.states[to].owner===this.player)
+          this.log('captain','Incoming attack on '+this.world.lands[to].name+' · '+n+' troops',to,true)
       }
       return true
     }
@@ -165,7 +167,7 @@
         this.money[b.owner]+=loot
         if(b.owner===this.player)this.landed=true
         if(b.owner===this.player||old===this.player)
-          this.log('chief',(b.owner===this.player?'Territory secured. ':'Territory lost. ')+this.world.lands[b.to].name+' · $'+loot+' loot')
+          this.log('chief',(b.owner===this.player?'Territory secured. ':'Territory lost. ')+this.world.lands[b.to].name+' · $'+loot+' loot',b.to,true)
       }else{
         target.troops=Math.min(MAX,target.troops+b.defend)
         if(this.states[b.from].owner===b.owner)

@@ -7,7 +7,7 @@
   <title>Frontiers — World Command</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg">
-  <link rel="stylesheet" href="frontier-ui.css?v=10">
+  <link rel="stylesheet" href="frontier-ui.css?v=13">
 </head>
 <body>
   <main id="game">
@@ -35,6 +35,9 @@
       <div class="commandHead"><div><small id="regionContinent">ASTERIA</small><h1 id="regionName">Auren</h1></div><canvas class="regionEmblem" id="regionFlag" width="64" height="64" aria-label="Country insignia"></canvas></div>
       <p id="regionStatus"></p>
       <div class="statRow"><span>● <b id="garrison">50</b> soldiers</span><span id="production">+50 / 5s</span></div>
+      <div id="activityStats" class="activityStats" hidden></div>
+      <details id="upgradeDetails" open>
+        <summary>Territory upgrades</summary>
       <div id="upgrades">
         <div class="upgradeRow">
           <div><b>Army production</b><small id="armyLevel"></small></div><button id="armyUpgrade"></button>
@@ -42,9 +45,18 @@
         <div class="upgradeRow">
           <div><b>Economy</b><small id="economyLevel"></small></div><button id="economyUpgrade"></button>
         </div>
+      </div>
+      </details>
+      <div id="orderControls">
         <div class="share"><label for="share">Troops to send</label><strong id="shareValue">75%</strong></div>
+        <div class="quickShare" aria-label="Quick troop shares">
+          <button data-share="25">25%</button><button data-share="50">50%</button>
+          <button data-share="75">75%</button><button data-share="100">100%</button>
+        </div>
         <input id="share" type="range" min="10" max="100" step="5" value="75">
       </div>
+      <div id="orderPreview" class="orderPreview" hidden></div>
+      <button id="useSource" hidden>Use as source</button>
       <button id="send" hidden>Send troops</button>
       <p class="hint" id="hint">Drag this insignia to a neighboring territory.</p>
     </section>
@@ -54,6 +66,10 @@
       <div id="logList" hidden></div>
     </section>
     <div id="toast" role="status"></div>
+    <div id="battleNotice" class="battleNotice" hidden>
+      <button id="noticeFocus" title="Show on map"></button>
+      <button id="noticeDismiss" aria-label="Dismiss battle update">×</button>
+    </div>
     <dialog id="mainMenu">
       <div class="menuLayout">
         <section class="menuHero">
@@ -70,13 +86,13 @@
           <h2 id="instructionsTitle">How to play</h2>
           <div class="instructionGrid">
             <article><b>01 · Choose a nation</b><p>Start with one territory, 50 soldiers and $100. Each map contains 20 countries.</p></article>
-            <article><b>02 · Move troops</b><p>Drag your insignia onto neighboring land. Set the share before sending. Drag to friendly land to reinforce it.</p></article>
+            <article><b>02 · Move troops</b><p>Drag your insignia onto neighboring land, or tap a source and target. Choose a troop share before sending.</p></article>
             <article><b>03 · Capture territory</b><p>Attack rivals or neutral land. Soldiers clash one for one. Only troops at home can defend a territory.</p></article>
             <article><b>04 · Grow your economy</b><p>All conquered land keeps producing every 5 seconds, including earlier maps. Captures yield loot. Each territory holds up to 8,000 soldiers.</p></article>
             <article><b>05 · Upgrade locally</b><p>Select your territory to improve army production or income. Upgrades cost treasury funds and apply to that territory.</p></article>
             <article><b>06 · Advance to the next map</b><p>Secure all 20 countries to advance. Choose a reserve base and send troops to a marked landing site. Secure all 120 maps to win.</p></article>
           </div>
-          <p class="manualFoot">Pan empty space, zoom with the wheel or pinch, and use World or Land to change scale. Rivals act in real time. Pause with the button or Space. Select a friendly territory, then a rival, to send with the button. Your campaign saves locally.</p>
+          <p class="manualFoot">Map labels show troops at home. Select a country for incoming and outgoing counts. Pan empty space, zoom with the wheel or pinch, and use World or Land to change scale. Rivals act in real time. Pause with the button or Space. Select a friendly territory, then a rival, to send with the button. Your campaign saves locally.</p>
         </section>
       </div>
     </dialog>
@@ -98,8 +114,9 @@
       <button id="endNew">Main menu</button>
     </dialog>
   </main>
-  <script src="world.js?v=11"></script>
-  <script src="emblems.js?v=11"></script>
-  <script src="frontier-ui.js?v=11"></script>
+  <script src="world.js?v=13"></script>
+  <script src="emblems.js?v=13"></script>
+  <script src="tactics.js?v=13"></script>
+  <script src="frontier-ui.js?v=13"></script>
 </body>
 </html>

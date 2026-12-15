@@ -7,10 +7,12 @@
   const ctx=map.getContext('2d'),fx=motion.getContext('2d'),mc=mini.getContext('2d')
   const SAVE='frontiers-staged-v11'
   const emblems=FrontierEmblems
+  const {troopActivity,previewOrder}=FrontierTactics
   let w=0,h=0,dpr=1,dirty=true,started=false,selected=0,orderFrom=0,hover=null
   let camera={x:500,y:350,z:1},gesture=null,pointers=new Map(),pinch=null
   let last=0,uiTime=0,saveTime=0,toastTimer=0,menuPause=false,menuContext=false,ended=false,saved=null
   let visibleLands=[],lastOwners='',miniScale=1,miniX=0,miniY=0,logOpen=false,baseKey=''
+  let screenObstacles=[],lastNotice=null,noticeTimer=0,noticeLand=null,choosingDestination=false
   const tint=id=>color(id===game.player?0:id===0?game.player:id)
   const polygon=points=>{
     const p=new Path2D();p.moveTo(...points[0])
@@ -148,23 +150,74 @@
   function insignia(context,x,y,r,owner,territory,selectedMark=false){
     emblems.draw(context,x,y,r,owner<0?territory:owner,tint(owner),selectedMark)
   }
-  function label(text,x,y,active=false){
-    fx.font=(active?'700 ':'600 ')+'11px system-ui';fx.textAlign='center';fx.textBaseline='middle'
-    const width=Math.min(180,fx.measureText(text).width+10)
-    fx.fillStyle='#142321dd';fx.fillRect(x-width/2,y-8,width,16)
-    fx.fillStyle=active?'#e7f6b9':'#f2eedb';fx.fillText(text,x,y,width-4)
+  function obstacles(){
+    screenObstacles=[...document.querySelectorAll('.hud,.mapTools,.mapBadge,.command,.mini,.activity,.battleNotice')]
+      .map(el=>el.getBoundingClientRect()).filter(r=>r.width&&r.height)
+      .map(r=>({x:r.left-3,y:r.top-3,w:r.width+6,h:r.height+6}))
+  }
+  function overlaps(a,b){
+    return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y
+  }
+  function drawTroopLabels(lands,activity){
+    const occupied=[...screenObstacles]
+    for(const item of lands)occupied.push({x:item.p[0]-item.r-2,y:item.p[1]-item.r-2,w:2*item.r+4,h:2*item.r+4})
+    fx.font='650 11px system-ui';fx.textAlign='center';fx.textBaseline='middle'
+    for(const {id,p,r,active} of lands){
+      const a=activity.get(id),s=game.states[id]
+      const count=s.troops+(a?.defending||0)
+      const text=(active?world.lands[id].name+' · ':'')+count.toLocaleString('en-US')
+      const detail=active?'↗ '+(a?.outgoing||0).toLocaleString('en-US')+'  ↘ '+(a?.incoming||0).toLocaleString('en-US'):''
+      const width=Math.ceil(Math.max(fx.measureText(text).width,fx.measureText(detail).width))+12,height=active?32:18,gap=r+4
+      const candidates=[
+        {x:p[0]-width/2,y:p[1]+gap,w:width,h:height},
+        {x:p[0]-width/2,y:p[1]-gap-height,w:width,h:height},
+        {x:p[0]+gap,y:p[1]-height/2,w:width,h:height},
+        {x:p[0]-gap-width,y:p[1]-height/2,w:width,h:height}
+      ]
+      const box=candidates.find(b=>b.x>=2&&b.y>=2&&b.x+b.w<=w-2&&b.y+b.h<=h-2&&!occupied.some(o=>overlaps(b,o)))
+      if(!box)continue
+      occupied.push(box)
+      const threat=s.owner===game.player&&a?.hostile>0
+      fx.fillStyle=threat?'#572925f2':'#142321ed'
+      fx.strokeStyle=threat?'#ff9a83':active?'#d6ed91':'#64726b'
+      fx.lineWidth=1;fx.beginPath()
+      if(fx.roundRect)fx.roundRect(box.x,box.y,box.w,box.h,5)
+      else fx.rect(box.x,box.y,box.w,box.h)
+      fx.fill();fx.stroke()
+      fx.fillStyle=active?'#e7f6b9':'#f2eedb'
+      fx.fillText(text,box.x+box.w/2,box.y+(active?9:box.h/2))
+      if(active){
+        fx.fillStyle='#b3d0c8';fx.font='600 10px system-ui'
+        fx.fillText(detail,box.x+box.w/2,box.y+23);fx.font='650 11px system-ui'
+      }
+    }
   }
   function drawMotion(){
     if(!w||!h)return
     fx.setTransform(dpr,0,0,dpr,0,0);fx.clearRect(0,0,w,h)
-    if(camera.z>=.38)for(const id of visibleLands){
-      const l=world.lands[id],s=game.states[id],p=screen(l.p)
-      const r=clamp(camera.z*9,5,20),active=id===selected||id===hover
-      insignia(fx,p[0],p[1],r,s.owner,id,active)
-      if(active||camera.z>1.35){
-        const text=(active?l.name+' · ':'')+Math.floor(s.troops).toLocaleString('en-US')
-        label(text,p[0],p[1]+r+8,active)
+    const activity=troopActivity(game)
+    if(camera.z>=.38){
+      const lands=visibleLands.map(id=>({id,p:screen(world.lands[id].p),r:clamp(camera.z*9,5,20),active:id===selected||id===hover}))
+        .sort((a,b)=>Number(b.active)-Number(a.active))
+      for(const {id,p,r,active} of lands){
+        const s=game.states[id],threat=s.owner===game.player&&activity.get(id)?.hostile>0
+        if(threat){
+          fx.save();fx.strokeStyle='#ff795f';fx.lineWidth=2
+          fx.globalAlpha=.65+.3*Math.sin(game.time/130)
+          fx.beginPath();fx.arc(p[0],p[1],r+5+2*Math.sin(game.time/130),0,Math.PI*2);fx.stroke();fx.restore()
+        }
+        insignia(fx,p[0],p[1],r,s.owner,id,active)
       }
+      drawTroopLabels(lands,activity)
+    }
+    const route=gesture?.mode==='send'&&gesture.moved
+      ?{from:gesture.id,to:hit(gesture.x,gesture.y),x:gesture.x,y:gesture.y}
+      :{from:orderFrom,to:hover??selected}
+    if(route.from!==null&&route.to!==null&&game.canSend(route.from,route.to)){
+      const a=screen(route.from===game.base?game.map.hub:world.lands[route.from].p)
+      const z=screen(world.lands[route.to].p)
+      fx.save();fx.strokeStyle='#d6f18d';fx.lineWidth=3;fx.setLineDash([7,5])
+      fx.beginPath();fx.moveTo(...a);fx.lineTo(...z);fx.stroke();fx.restore()
     }
     for(const b of game.battles){
       const a=screen(b.baseTrip?game.map.hub:world.lands[b.from].p),z=screen(world.lands[b.to].p)
@@ -244,9 +297,15 @@
     const emblem=$('regionFlag').getContext('2d')
     emblem.clearRect(0,0,64,64);insignia(emblem,32,32,27,s.owner,selected)
     $('regionStatus').textContent=own?'Your territory':s.owner<0?'Neutral territory':'Controlled by '+world.lands[s.owner].name
-    $('garrison').textContent=s.troops.toLocaleString('en-US')
+    const activity=troopActivity(game).get(selected)
+    $('garrison').textContent=(s.troops+(activity?.defending||0)).toLocaleString('en-US')
     $('production').textContent=s.owner<0?'Neutral':'+'+(50+10*(s.army-1))+' / 5s'
-    $('upgrades').hidden=!own
+    const stats=$('activityStats')
+    stats.hidden=!activity||!(activity.incoming||activity.outgoing)
+    if(!stats.hidden){
+      stats.textContent='↗ '+activity.outgoing.toLocaleString('en-US')+' outgoing · ↘ '+activity.incoming.toLocaleString('en-US')+' incoming'
+    }
+    $('upgradeDetails').hidden=!own
     for(const type of ['army','economy']){
       const cost=game.cost(selected,type)
       $(type+'Level').textContent='Level '+s[type]+'/12'+(type==='economy'?' · $'+(20+15*(s.economy-1))+' / 5s':'')
@@ -254,11 +313,32 @@
       $(type+'Upgrade').disabled=!own||game.money[game.player]<cost||game.paused
     }
     const can=selected!==orderFrom&&game.canSend(orderFrom,selected)
+    $('orderControls').hidden=game.states[orderFrom]?.owner!==game.player
+    for(const button of document.querySelectorAll('[data-share]')){
+      const chosen=button.dataset.share===$('share').value
+      button.setAttribute('aria-pressed',String(chosen))
+    }
+    const dragging=gesture?.mode==='send'&&gesture.moved
+    const preview=dragging
+      ?previewOrder(game,gesture.id,hit(gesture.x,gesture.y),+$('share').value/100)
+      :can?previewOrder(game,orderFrom,selected,+$('share').value/100):null
+    $('orderPreview').hidden=!preview
+    if(preview){
+      $('orderPreview').textContent=preview.friendly
+        ?'Transfer '+preview.sent.toLocaleString('en-US')+' · '+preview.home.toLocaleString('en-US')+' stay home'
+        :'Send '+preview.sent.toLocaleString('en-US')+' · '+preview.home.toLocaleString('en-US')+' stay home · '+
+          (preview.captures?preview.survivors.toLocaleString('en-US')+' estimated survivors':'Target holds')
+    }
+    $('useSource').hidden=!own
+    $('useSource').textContent=selected===orderFrom
+      ?choosingDestination?'Cancel destination':'Choose destination':'Use as source'
+    $('useSource').disabled=game.paused
     $('send').hidden=!can;$('send').disabled=game.paused
     $('send').textContent='Send from '+world.lands[orderFrom].name
     $('hint').textContent=can?'Send troops from your selected base.':
       selected===game.base?'Choose a marked landing site, then send troops.':
-      own?'Drag this insignia to a neighboring territory.':'Select a neighboring friendly insignia to send troops.'
+      choosingDestination?'Tap a neighboring destination.':
+      own?'Drag to a neighbor or choose a destination.':'Select a neighboring friendly insignia to send troops.'
     if(logOpen){
       const list=$('logList');list.replaceChildren()
       for(const e of game.events.slice(0,20)){
@@ -267,19 +347,19 @@
         row.append(tag,document.createTextNode(e.text));list.append(row)
       }
     }
+    obstacles()
   }
   function select(id){
     if(id===null)return
-    const previous=selected
     selected=id;dirty=true
-    if(game.states[id].owner===game.player&&
-      !(previous===game.base&&orderFrom===game.base&&game.canSend(orderFrom,id)))orderFrom=id
+    if(game.states[id].owner===game.player&&!(choosingDestination&&game.canSend(orderFrom,id)))orderFrom=id
+    choosingDestination=false
     updateUI()
   }
   function dispatch(from,to){
     if(to===null||game.paused)return
     if(game.send(from,to,+$('share').value/100)){
-      selected=from;orderFrom=from
+      selected=from;orderFrom=from;choosingDestination=false
       say((game.states[to].owner===game.player?'Transfer sent to ':'Advance sent to ')+world.lands[to].name)
     }else say('Choose a neighboring rival or neutral territory.')
     updateUI()
@@ -349,8 +429,44 @@
   for(const type of ['army','economy'])$(type+'Upgrade').onclick=()=>{
     if(game.upgrade(selected,type)){dirty=true;say('Upgrade complete.');updateUI();save()}
   }
-  $('share').oninput=()=>$('shareValue').textContent=$('share').value+'%'
+  function updateShare(){
+    $('shareValue').textContent=$('share').value+'%'
+    updateUI()
+  }
+  $('share').oninput=updateShare
+  for(const button of document.querySelectorAll('[data-share]'))button.onclick=()=>{
+    $('share').value=button.dataset.share;updateShare()
+  }
+  $('useSource').onclick=()=>{
+    if(game.states[selected]?.owner===game.player){
+      if(selected===orderFrom)choosingDestination=!choosingDestination
+      else{orderFrom=selected;choosingDestination=false}
+      updateUI()
+    }
+  }
   $('send').onclick=()=>dispatch(orderFrom,selected)
+  function dismissNotice(){
+    clearTimeout(noticeTimer);$('battleNotice').hidden=true;noticeLand=null;obstacles()
+  }
+  function checkNotice(){
+    const event=game.events.find(e=>e.notice)
+    if(!event||event===lastNotice)return
+    lastNotice=event
+    if(!game.group().includes(event.territory))return
+    noticeLand=event.territory
+    $('noticeFocus').textContent=event.text+' · View'
+    $('battleNotice').hidden=false
+    clearTimeout(noticeTimer);noticeTimer=setTimeout(dismissNotice,9000)
+  }
+  $('noticeDismiss').onclick=dismissNotice
+  $('noticeFocus').onclick=()=>{
+    if(noticeLand!==null&&game.group().includes(noticeLand)){
+      const id=noticeLand
+      if(game.states[id].owner===game.player)orderFrom=id
+      selected=id;focus(id);updateUI()
+    }
+    dismissNotice()
+  }
   $('logToggle').onclick=()=>{
     logOpen=!logOpen;$('logList').hidden=!logOpen;$('logToggle').setAttribute('aria-expanded',String(logOpen));updateUI()
   }
@@ -408,7 +524,8 @@
   function enter(id,load=false){
     if(load){if(!saved||!game.load(saved))return;id=game.player}
     else game.reset(id)
-    started=true;menuContext=false;ended=false
+    started=true;menuContext=false;ended=false;choosingDestination=false
+    lastNotice=game.events.find(e=>e.notice)||null;dismissNotice()
     game.paused=game.phase!=='playing'
     selected=game.base??game.group().find(i=>game.states[i].owner===game.player)??id
     orderFrom=selected;baseKey=''
@@ -457,6 +574,7 @@
     const dt=last?Math.min(100,now-last):0;last=now
     if(started)game.step(dt)
     if(now-uiTime>200){
+      if(started)checkNotice()
       if(started&&!ended&&game.phase!=='playing'&&!document.querySelector('dialog[open]')){
         showEnd();save()
       }
@@ -480,6 +598,7 @@
     emblems.draw(c,240,92,57,0,color(0),true)
     emblems.draw(c,402,111,34,2,color(2))
   }
+  if(window.innerWidth<700)$('upgradeDetails').open=false
   fillCountries(0);resize();focus(0);updateUI();drawHero();openMenu()
   requestAnimationFrame(frame)
   if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{})

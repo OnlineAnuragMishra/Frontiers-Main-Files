@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node serve.js",
-    "test": "node --test world.test.js",
+    "test": "node --test world.test.js tactics.test.js",
     "playtest": "node playtest.js"
   },
   "engines": {
