@@ -12,6 +12,20 @@ npm start
 
 Open http://127.0.0.1:4173 in your browser. You can also open `index.html` directly on desktop for play. For iOS installation and offline caching, host the folder on HTTPS, open it in Safari, then use Share → Add to Home Screen. The service worker caches the game after the first successful load. Browser storage must be enabled for saves.
 
+## Android and GitHub Pages
+
+The Android app bundles the game and runs offline in a WebView. It requires Android 8 or later and a current Android System WebView. The GitHub Actions workflow builds a debug-signed APK and uploads it as the `frontiers-android-debug` artifact. When Pages is enabled, the same APK is also available from the web game's download button.
+
+To build locally, install JDK 17, Gradle 8.9 and Android SDK platform 35 with build tools 35.0.0, then run
+
+```sh
+gradle -p android :app:assembleDebug
+```
+
+The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. Debug signing keys can differ between builds, so Android may require uninstalling an earlier debug build before installing another. A production release needs a maintained signing key.
+
+For Pages, select GitHub Actions as the publishing source under Settings → Pages. Private repository Pages availability depends on the GitHub plan. The workflow skips deployment when Pages is unavailable and still builds the APK.
+
 ## Play
 
 Choose a starting country from the opening menu. Each map contains 20 countries. Drag your insignia to a neighboring territory to send troops, or select a friendly territory and a target and use the send button. Adjust the share before sending. Drag to friendly land to transfer troops. Select a held territory to upgrade its army production or economy.
